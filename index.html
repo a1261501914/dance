@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>游园会人体粒子音乐互动</title>
+  <style>
+    :root {
+      --bg: #000;
+      --hint: rgba(255, 255, 255, 0.74);
+      --status: rgba(255, 255, 255, 0.5);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: #fff;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    body {
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+    }
+
+    video.camera-source {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -10px;
+      top: -10px;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .status {
+      position: absolute;
+      top: 24px;
+      left: 28px;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--status);
+      text-transform: uppercase;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .hint {
+      position: absolute;
+      right: 28px;
+      bottom: 24px;
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--hint);
+      letter-spacing: 0.08em;
+      text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
+      white-space: nowrap;
+      user-select: none;
+      text-align: right;
+    }
+
+    @media (max-width: 900px) {
+      .status {
+        top: 18px;
+        left: 18px;
+      }
+
+      .hint {
+        right: 18px;
+        bottom: 18px;
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="肢体音乐互动画布"></canvas>
+  <video id="cameraSource" class="camera-source" autoplay playsinline muted></video>
+  <div class="overlay" aria-hidden="true">
+    <div class="status" id="status">加载中</div>
+    <div class="hint">站进来，动一动，音乐就会跟着你</div>
+  </div>
+
+  <script type="module">
+    import {
+      FilesetResolver,
+      PoseLandmarker
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+
+    /*
+      参数调整区
+      1. CAMERA_WIDTH 和 CAMERA_HEIGHT 控制摄像头采集分辨率，越低越省性能。
+      2. MUSIC_SENSITIVITY 越大，动作越容易推高节奏和音量。
+      3. MAX_VOLUME 控制整体音乐最大音量。
+      4. BASE_BPM 和 MAX_BPM 控制慢速/快速动作对应的节奏范围。
+      5. PARTICLE_BRIGHTNESS 控制粒子整体亮度，PARTICLE_LIMIT 控制粒子上限。
+    */
+    const CONFIG = {
+      CAMERA_WIDTH: 960,
+      CAMERA_HEIGHT: 540,
+      CAMERA_FACING_MODE: "user",
+
+      POSE_FPS: 15,
+      MAX_DPR: 1.5,
+      PARTICLE_LIMIT: 500,
+      PARTICLE_BRIGHTNESS: 1,
+
+      MUSIC_SENSITIVITY: 1,
+      MAX_VOLUME: 0.22,
+      BASE_BPM: 60,
+      MAX_BPM: 140,
+      STILL_TIMEOUT_MS: 3000,
+      BIG_MOTION_THRESHOLD: 20,
+
+      MOTION_SPEED_WEIGHT: 0.75,
+      ACTIVITY_WEIGHT: 0.95,
+      ARM_SPREAD_CHORD_THRESHOLD: 1.45,
+      ARM_CLOSE_THRESHOLD: 0.75
+    };
+
+    const BODY_IDS = Array.from({ length: 22 }, (_, index) => index + 11);
+    const RENDER_NAMES = [
+      "leftShoulder",
+      "rightShoulder",
+      "leftElbow",
+      "rightElbow",
+      "leftWrist",
+      "rightWrist",
+      "leftHip",
+      "rightHip",
+      "leftKnee",
+      "rightKnee",
+      "leftAnkle",
+      "rightAnkle"
+    ];
+    const POINT_IDS = {
+      leftShoulder: 11,
+      rightShoulder: 12,
+      leftElbow: 13,
+      rightElbow: 14,
+      leftWrist: 15,
+      rightWrist: 16,
+      leftHip: 23,
+      rightHip: 24,
+      leftKnee: 25,
+      rightKnee: 26,
+      leftAnkle: 27,
+      rightAnkle: 28
+    };
+    const SEGMENTS = [
+      ["leftShoulder", "rightShoulder", 14],
+      ["leftShoulder", "leftElbow", 18],
+      ["leftElbow", "leftWrist", 18],
+      ["rightShoulder", "rightElbow", 18],
+      ["rightElbow", "rightWrist", 18],
+      ["leftShoulder", "leftHip", 18],
+      ["rightShoulder", "rightHip", 18],
+      ["leftHip", "rightHip", 14],
+      ["leftHip", "leftKnee", 20],
+      ["leftKnee", "leftAnkle", 20],
+      ["rightHip", "rightKnee", 20],
+      ["rightKnee", "rightAnkle", 20]
+    ];
+    const SCALE_MIDI = [48, 50, 52, 55, 57, 60, 62, 64, 67, 69];
+    const CHORDS = [
+      [48, 52, 55],
+      [50, 55, 57],
+      [52, 57, 60],
+      [57, 60, 64]
+    ];
+    const SHIMMER_SEEDS = RENDER_NAMES.reduce((acc, name, index) => {
+      acc[name] = 0.6 + index * 0.47;
+      return acc;
+    }, {});
+
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const sourceVideo = document.getElementById("cameraSource");
+    const statusEl = document.getElementById("status");
+
+    const pointState = BODY_IDS.reduce((acc, id) => {
+      acc[id] = {
+        x: 0,
+        y: 0,
+        prevX: 0,
+        prevY: 0,
+        smoothedX: 0,
+        smoothedY: 0,
+        speed: 0,
+        tracked: false,
+        seeded: false
+      };
+      return acc;
+    }, {});
+
+    let poseLandmarker = null;
+    let detectTimer = null;
+    let particleCount = 0;
+    let kickFlash = 0;
+    let lastBigMotionAt = -9999;
+    let lastMetricsAt = performance.now();
+    let stillStartedAt = performance.now();
+    let lastFrameTime = performance.now();
+    let isPoseVisible = false;
+    let cameraStream = null;
+
+    const metrics = {
+      averageSpeed: 0,
+      armSpread: 0,
+      activity: 0,
+      motionEnergy: 0,
+      stillMs: 0
+    };
+
+    const musicState = {
+      bpm: CONFIG.BASE_BPM,
+      targetBpm: CONFIG.BASE_BPM,
+      volume: 0,
+      targetVolume: 0,
+      chordBlend: 0,
+      targetChordBlend: 0,
+      filterTone: 0,
+      targetFilterTone: 0
+    };
+
+    const audioState = {
+      context: null,
+      masterGain: null,
+      musicGain: null,
+      reverbSend: null,
+      reverb: null,
+      padFilter: null,
+      padGain: null,
+      padOscA: null,
+      padOscB: null,
+      isReady: false,
+      nextNoteTime: 0,
+      stepIndex: 0,
+      schedulerId: 0
+    };
+
+    function setStatus(text) {
+      if (statusEl.textContent !== text) {
+        statusEl.textContent = text;
+      }
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function midiToFrequency(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR);
+      const width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      const height = Math.max(1, Math.floor(window.innerHeight * dpr));
+
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+
+    function getPointByName(name) {
+      return pointState[POINT_IDS[name]];
+    }
+
+    function averageTrackedY() {
+      let sum = 0;
+      let count = 0;
+
+      for (const id of BODY_IDS) {
+        const point = pointState[id];
+        if (!point.tracked) {
+          continue;
+        }
+        sum += point.smoothedY || point.y;
+        count += 1;
+      }
+
+      return count ? sum / count : window.innerHeight * 0.5;
+    }
+
+    function getShoulderWidth() {
+      const left = getPointByName("leftShoulder");
+      const right = getPointByName("rightShoulder");
+      if (!left.tracked || !right.tracked) {
+        return Math.max(120, window.innerWidth * 0.14);
+      }
+      return Math.max(24, Math.hypot(right.smoothedX - left.smoothedX, right.smoothedY - left.smoothedY));
+    }
+
+    async function createPoseLandmarker() {
+      setStatus("加载姿态模型");
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
+      );
+
+      poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task"
+        },
+        runningMode: "IMAGE",
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.55,
+        minPosePresenceConfidence: 0.55,
+        minTrackingConfidence: 0.55
+      });
+    }
+
+    function createImpulseResponse(context, seconds = 1.8, decay = 2.4) {
+      const length = Math.floor(context.sampleRate * seconds);
+      const impulse = context.createBuffer(2, length, context.sampleRate);
+
+      for (let channel = 0; channel < 2; channel += 1) {
+        const data = impulse.getChannelData(channel);
+        for (let i = 0; i < length; i += 1) {
+          const t = i / length;
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay);
+        }
+      }
+
+      return impulse;
+    }
+
+    function initAudioEngine() {
+      if (audioState.isReady) {
+        return;
+      }
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        return;
+      }
+
+      const context = new AudioContextClass({ latencyHint: "interactive" });
+      const masterGain = context.createGain();
+      const musicGain = context.createGain();
+      const reverbSend = context.createGain();
+      const reverb = context.createConvolver();
+      const padFilter = context.createBiquadFilter();
+      const padGain = context.createGain();
+      const padOscA = context.createOscillator();
+      const padOscB = context.createOscillator();
+
+      reverb.buffer = createImpulseResponse(context);
+      masterGain.gain.value = 0;
+      musicGain.gain.value = 0;
+      reverbSend.gain.value = 0.18;
+      padGain.gain.value = 0.05;
+      padFilter.type = "lowpass";
+      padFilter.frequency.value = 480;
+      padFilter.Q.value = 0.8;
+
+      padOscA.type = "triangle";
+      padOscB.type = "sawtooth";
+      padOscA.frequency.value = 98;
+      padOscB.frequency.value = 147;
+      padOscA.detune.value = -6;
+      padOscB.detune.value = 6;
+
+      padOscA.connect(padGain);
+      padOscB.connect(padGain);
+      padGain.connect(padFilter);
+      padFilter.connect(musicGain);
+      musicGain.connect(masterGain);
+      musicGain.connect(reverbSend);
+      reverbSend.connect(reverb);
+      reverb.connect(masterGain);
+      masterGain.connect(context.destination);
+
+      padOscA.start();
+      padOscB.start();
+
+      audioState.context = context;
+      audioState.masterGain = masterGain;
+      audioState.musicGain = musicGain;
+      audioState.reverbSend = reverbSend;
+      audioState.reverb = reverb;
+      audioState.padFilter = padFilter;
+      audioState.padGain = padGain;
+      audioState.padOscA = padOscA;
+      audioState.padOscB = padOscB;
+      audioState.nextNoteTime = context.currentTime + 0.05;
+      audioState.stepIndex = 0;
+      audioState.isReady = true;
+
+      const tryResume = async () => {
+        if (!audioState.context) {
+          return;
+        }
+        try {
+          if (audioState.context.state !== "running") {
+            await audioState.context.resume();
+          }
+        } catch (error) {
+          console.warn("音频自动启动被浏览器限制", error);
+        }
+      };
+
+      tryResume();
+      window.addEventListener("pointerdown", tryResume, { passive: true });
+      window.addEventListener("keydown", tryResume);
+
+      audioState.schedulerId = window.setInterval(scheduleAudio, 25);
+    }
+
+    function playKick(time, strength) {
+      if (!audioState.context) {
+        return;
+      }
+
+      const kickOsc = audioState.context.createOscillator();
+      const kickGain = audioState.context.createGain();
+      const clickFilter = audioState.context.createBiquadFilter();
+      const clickNoise = audioState.context.createBufferSource();
+      const clickGain = audioState.context.createGain();
+
+      const buffer = audioState.context.createBuffer(1, 2048, audioState.context.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i += 1) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      kickOsc.type = "sine";
+      kickOsc.frequency.setValueAtTime(120, time);
+      kickOsc.frequency.exponentialRampToValueAtTime(38, time + 0.18);
+
+      kickGain.gain.setValueAtTime(0.0001, time);
+      kickGain.gain.exponentialRampToValueAtTime(0.22 + strength * 0.18, time + 0.008);
+      kickGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
+
+      clickFilter.type = "highpass";
+      clickFilter.frequency.value = 1200;
+      clickGain.gain.setValueAtTime(0.1 + strength * 0.08, time);
+      clickGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
+
+      clickNoise.buffer = buffer;
+      clickNoise.connect(clickFilter);
+      clickFilter.connect(clickGain);
+      clickGain.connect(audioState.musicGain);
+
+      kickOsc.connect(kickGain);
+      kickGain.connect(audioState.musicGain);
+      kickGain.connect(audioState.reverbSend);
+
+      clickNoise.start(time);
+      clickNoise.stop(time + 0.06);
+      kickOsc.start(time);
+      kickOsc.stop(time + 0.25);
+    }
+
+    function playPianoTone(frequency, time, duration, velocity) {
+      if (!audioState.context) {
+        return;
+      }
+
+      const oscA = audioState.context.createOscillator();
+      const oscB = audioState.context.createOscillator();
+      const filter = audioState.context.createBiquadFilter();
+      const gainNode = audioState.context.createGain();
+
+      oscA.type = "triangle";
+      oscB.type = "sine";
+      oscA.frequency.value = frequency;
+      oscB.frequency.value = frequency * 2;
+      oscB.detune.value = 2;
+
+      filter.type = "lowpass";
+      filter.frequency.value = 2400 + velocity * 1200;
+      filter.Q.value = 0.5;
+
+      gainNode.gain.setValueAtTime(0.0001, time);
+      gainNode.gain.linearRampToValueAtTime(0.14 + velocity * 0.12, time + 0.01);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+      oscA.connect(filter);
+      oscB.connect(filter);
+      filter.connect(gainNode);
+      gainNode.connect(audioState.musicGain);
+      gainNode.connect(audioState.reverbSend);
+
+      oscA.start(time);
+      oscB.start(time);
+      oscA.stop(time + duration + 0.02);
+      oscB.stop(time + duration + 0.02);
+    }
+
+    function playSynthTone(frequency, time, duration, velocity) {
+      if (!audioState.context) {
+        return;
+      }
+
+      const osc = audioState.context.createOscillator();
+      const filter = audioState.context.createBiquadFilter();
+      const gainNode = audioState.context.createGain();
+
+      osc.type = "triangle";
+      osc.frequency.value = frequency;
+
+      filter.type = "lowpass";
+      filter.frequency.value = 1500 + velocity * 1200;
+      filter.Q.value = 1.1;
+
+      gainNode.gain.setValueAtTime(0.0001, time);
+      gainNode.gain.linearRampToValueAtTime(0.04 + velocity * 0.08, time + 0.03);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+      osc.connect(filter);
+      filter.connect(gainNode);
+      gainNode.connect(audioState.musicGain);
+      gainNode.connect(audioState.reverbSend);
+
+      osc.start(time);
+      osc.stop(time + duration + 0.04);
+    }
+
+    function getLeadMidi() {
+      const energyIndex = Math.round(clamp(metrics.motionEnergy, 0, 1) * (SCALE_MIDI.length - 1));
+      const motionOffset = Math.round(metrics.armSpread * 1.8);
+      const index = (audioState.stepIndex + energyIndex + motionOffset) % SCALE_MIDI.length;
+      return SCALE_MIDI[index];
+    }
+
+    function scheduleStep(time) {
+      const motionQuiet = metrics.stillMs > CONFIG.STILL_TIMEOUT_MS;
+      const noteDuration = clamp(0.18 + metrics.motionEnergy * 0.22, 0.18, 0.42);
+      const velocity = clamp(metrics.motionEnergy * 0.85 + 0.15, 0.08, 1);
+
+      if (!motionQuiet || musicState.volume > 0.025) {
+        const leadMidi = getLeadMidi();
+        const leadFrequency = midiToFrequency(leadMidi);
+
+        playPianoTone(leadFrequency, time, noteDuration, velocity);
+        playSynthTone(leadFrequency * 0.5, time, noteDuration + 0.08, velocity * 0.8);
+
+        if (musicState.chordBlend > 0.45) {
+          const chord = CHORDS[audioState.stepIndex % CHORDS.length];
+          for (let i = 0; i < chord.length; i += 1) {
+            const chordVelocity = velocity * musicState.chordBlend * (i === 0 ? 0.85 : 0.6);
+            playSynthTone(
+              midiToFrequency(chord[i]),
+              time + i * 0.01,
+              noteDuration + 0.16,
+              chordVelocity
+            );
+          }
+        }
+      }
+
+      audioState.stepIndex += 1;
+    }
+
+    function scheduleAudio() {
+      if (!audioState.context || audioState.context.state !== "running") {
+        return;
+      }
+
+      while (audioState.nextNoteTime < audioState.context.currentTime + 0.12) {
+        scheduleStep(audioState.nextNoteTime);
+        const stepDuration = 60 / Math.max(1, musicState.bpm) / 2;
+        audioState.nextNoteTime += stepDuration;
+      }
+    }
+
+    function updateAudioFromMotion(now) {
+      if (!audioState.context || !audioState.masterGain) {
+        return;
+      }
+
+      const time = audioState.context.currentTime;
+      const fadeQuiet = metrics.stillMs >= CONFIG.STILL_TIMEOUT_MS;
+      musicState.targetBpm = lerp(CONFIG.BASE_BPM, CONFIG.MAX_BPM, metrics.motionEnergy);
+      musicState.targetVolume = fadeQuiet
+        ? 0
+        : clamp(metrics.motionEnergy * CONFIG.MAX_VOLUME * CONFIG.MUSIC_SENSITIVITY, 0, CONFIG.MAX_VOLUME);
+      musicState.targetChordBlend = clamp(
+        (metrics.armSpread - CONFIG.ARM_CLOSE_THRESHOLD) /
+          (CONFIG.ARM_SPREAD_CHORD_THRESHOLD - CONFIG.ARM_CLOSE_THRESHOLD),
+        0,
+        1
+      );
+      musicState.targetFilterTone = clamp(metrics.activity / 20, 0, 1);
+
+      musicState.bpm = lerp(musicState.bpm, musicState.targetBpm, 0.16);
+      musicState.volume = lerp(musicState.volume, musicState.targetVolume, fadeQuiet ? 0.06 : 0.18);
+      musicState.chordBlend = lerp(musicState.chordBlend, musicState.targetChordBlend, 0.18);
+      musicState.filterTone = lerp(musicState.filterTone, musicState.targetFilterTone, 0.14);
+
+      const masterVolume = musicState.volume;
+      const padBase = 52 + metrics.motionEnergy * 30;
+      const padSpread = 1 + musicState.chordBlend * 0.2;
+      const filterFrequency = 360 + musicState.filterTone * 2200;
+
+      audioState.masterGain.gain.setTargetAtTime(masterVolume, time, 0.12);
+      audioState.musicGain.gain.setTargetAtTime(0.85, time, 0.16);
+      audioState.padGain.gain.setTargetAtTime(0.025 + masterVolume * 0.24, time, 0.18);
+      audioState.padFilter.frequency.setTargetAtTime(filterFrequency, time, 0.14);
+      audioState.padOscA.frequency.setTargetAtTime(padBase, time, 0.18);
+      audioState.padOscB.frequency.setTargetAtTime(padBase * padSpread * 1.5, time, 0.18);
+
+      if (
+        metrics.activity > CONFIG.BIG_MOTION_THRESHOLD &&
+        now - lastBigMotionAt > 320 &&
+        audioState.context.state === "running"
+      ) {
+        lastBigMotionAt = now;
+        kickFlash = 1;
+        playKick(time, clamp(metrics.motionEnergy, 0.3, 1));
+      }
+    }
+
+    function updateLandmarks(landmarks, now) {
+      const deltaMs = Math.max(1, now - lastMetricsAt);
+      let speedSum = 0;
+      let deltaTotal = 0;
+      let trackedCount = 0;
+
+      for (const id of BODY_IDS) {
+        const landmark = landmarks?.[id];
+        const state = pointState[id];
+        const visible = Boolean(landmark) && (landmark.visibility ?? 1) > 0.35;
+        state.tracked = visible;
+
+        if (!visible) {
+          state.speed *= 0.8;
+          continue;
+        }
+
+        const x = (1 - landmark.x) * window.innerWidth;
+        const y = landmark.y * window.innerHeight;
+
+        if (!state.seeded) {
+          state.prevX = x;
+          state.prevY = y;
+          state.smoothedX = x;
+          state.smoothedY = y;
+          state.seeded = true;
+        }
+
+        const delta = Math.hypot(x - state.prevX, y - state.prevY);
+        state.prevX = state.x || x;
+        state.prevY = state.y || y;
+        state.x = x;
+        state.y = y;
+        state.speed = lerp(state.speed, delta, 0.5);
+
+        speedSum += state.speed;
+        deltaTotal += delta;
+        trackedCount += 1;
+      }
+
+      isPoseVisible = trackedCount >= 5;
+      metrics.averageSpeed = trackedCount ? speedSum / trackedCount : 0;
+      metrics.activity = (deltaTotal / trackedCount || 0) * (1000 / deltaMs);
+
+      const leftWrist = pointState[15];
+      const rightWrist = pointState[16];
+      const shoulderWidth = getShoulderWidth();
+      const wristDistance = (leftWrist.tracked && rightWrist.tracked)
+        ? Math.hypot(rightWrist.x - leftWrist.x, rightWrist.y - leftWrist.y)
+        : shoulderWidth * 0.7;
+      metrics.armSpread = wristDistance / Math.max(1, shoulderWidth);
+
+      const speedComponent = clamp(metrics.averageSpeed / 18, 0, 1);
+      const activityComponent = clamp(metrics.activity / 36, 0, 1);
+      metrics.motionEnergy = clamp(
+        (speedComponent * CONFIG.MOTION_SPEED_WEIGHT + activityComponent * CONFIG.ACTIVITY_WEIGHT) *
+          0.55 *
+          CONFIG.MUSIC_SENSITIVITY,
+        0,
+        1
+      );
+
+      if (metrics.motionEnergy < 0.08 && metrics.activity < 2.8) {
+        metrics.stillMs = now - stillStartedAt;
+      } else {
+        stillStartedAt = now;
+        metrics.stillMs = 0;
+      }
+
+      lastMetricsAt = now;
+      setStatus(isPoseVisible ? "实时演奏中" : "等待进入画面");
+    }
+
+    function smoothPoints() {
+      for (const id of BODY_IDS) {
+        const point = pointState[id];
+        if (!point.seeded) {
+          continue;
+        }
+        const ease = point.tracked ? 0.26 : 0.1;
+        point.smoothedX = lerp(point.smoothedX, point.x, ease);
+        point.smoothedY = lerp(point.smoothedY, point.y, ease);
+      }
+    }
+
+    function drawParticle(x, y, size, alpha, flashBoost, hueShift = 0) {
+      if (particleCount >= CONFIG.PARTICLE_LIMIT) {
+        return;
+      }
+      particleCount += 1;
+
+      const hue = 198 + hueShift;
+      const brightness = CONFIG.PARTICLE_BRIGHTNESS * (1 + musicState.volume * 2.6 + flashBoost * 1.6);
+      const radius = size * (1 + musicState.volume * 1.8 + flashBoost * 1.2);
+      const glowAlpha = clamp(alpha * brightness, 0, 1);
+
+      ctx.save();
+      ctx.shadowColor = `hsla(${hue}, 100%, 76%, ${Math.min(1, glowAlpha * 0.95)})`;
+      ctx.shadowBlur = 10 + radius * 2.4 + flashBoost * 18;
+      ctx.fillStyle = `hsla(${hue}, 100%, 72%, ${glowAlpha})`;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawHeadParticles(time, flashBoost) {
+      const leftShoulder = getPointByName("leftShoulder");
+      const rightShoulder = getPointByName("rightShoulder");
+
+      if (!leftShoulder.tracked || !rightShoulder.tracked) {
+        return;
+      }
+
+      const shoulderWidth = getShoulderWidth();
+      const centerX = (leftShoulder.smoothedX + rightShoulder.smoothedX) * 0.5;
+      const centerY = (leftShoulder.smoothedY + rightShoulder.smoothedY) * 0.5 - shoulderWidth * 0.72;
+      const rx = shoulderWidth * 0.34;
+      const ry = shoulderWidth * 0.42;
+      const count = 52;
+
+      for (let i = 0; i < count; i += 1) {
+        const t = i / count;
+        const angle = t * Math.PI * 2;
+        const breathe = 1 + Math.sin(time * 0.0024 + t * Math.PI * 4) * 0.05;
+        const x = centerX + Math.cos(angle) * rx * breathe;
+        const y = centerY + Math.sin(angle) * ry * breathe;
+        drawParticle(x, y, 1.08, 0.16, flashBoost, Math.sin(angle) * 6);
+      }
+
+      for (let i = 0; i < 10; i += 1) {
+        const t = i / 9;
+        drawParticle(
+          centerX + Math.sin(time * 0.003 + i) * 2.4,
+          centerY + ry * 0.78 + (leftShoulder.smoothedY - (centerY + ry * 0.78)) * t,
+          0.9,
+          0.1,
+          flashBoost * 0.8
+        );
+      }
+    }
+
+    function drawSegmentParticles(fromName, toName, count, time, flashBoost) {
+      const from = getPointByName(fromName);
+      const to = getPointByName(toName);
+      if (!from.tracked || !to.tracked) {
+        return;
+      }
+
+      const dx = to.smoothedX - from.smoothedX;
+      const dy = to.smoothedY - from.smoothedY;
+      const length = Math.hypot(dx, dy);
+      if (length < 6) {
+        return;
+      }
+
+      const nx = -dy / length;
+      const ny = dx / length;
+      const spread = 1.6 + musicState.volume * 5 + flashBoost * 5;
+
+      for (let i = 0; i < count; i += 1) {
+        const t = count === 1 ? 0 : i / (count - 1);
+        const wave = Math.sin(time * 0.003 + t * 10 + SHIMMER_SEEDS[fromName]) * spread;
+        const drift = Math.cos(time * 0.002 + t * 18 + SHIMMER_SEEDS[toName]) * spread * 0.55;
+        const x = from.smoothedX + dx * t + nx * wave + (dx / length) * drift * 0.2;
+        const y = from.smoothedY + dy * t + ny * wave + (dy / length) * drift * 0.2;
+        drawParticle(x, y, 0.92, 0.13, flashBoost, t * 8);
+      }
+    }
+
+    function drawJointParticles(time, flashBoost) {
+      const clusterCount = 7;
+
+      for (const name of RENDER_NAMES) {
+        const point = getPointByName(name);
+        if (!point.tracked) {
+          continue;
+        }
+
+        const ringRadius = 3.6 + musicState.volume * 8 + flashBoost * 5;
+        for (let i = 0; i < clusterCount; i += 1) {
+          const t = i / clusterCount;
+          const angle = time * 0.0024 + t * Math.PI * 2 + SHIMMER_SEEDS[name];
+          drawParticle(
+            point.smoothedX + Math.cos(angle) * ringRadius,
+            point.smoothedY + Math.sin(angle) * ringRadius * 0.82,
+            0.86,
+            0.12,
+            flashBoost
+          );
+        }
+        drawParticle(point.smoothedX, point.smoothedY, 1.18, 0.18, flashBoost * 0.8);
+      }
+    }
+
+    function render(time) {
+      particleCount = 0;
+      kickFlash *= 0.88;
+      const flashBoost = clamp(kickFlash, 0, 1);
+      const trail = isPoseVisible ? 0.2 : 0.34;
+
+      ctx.fillStyle = `rgba(0, 0, 0, ${trail})`;
+      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+      drawHeadParticles(time, flashBoost);
+      for (const [from, to, count] of SEGMENTS) {
+        drawSegmentParticles(from, to, count, time, flashBoost);
+      }
+
+      if (particleCount < CONFIG.PARTICLE_LIMIT) {
+        const shoulderWidth = getShoulderWidth();
+        const leftShoulder = getPointByName("leftShoulder");
+        const rightShoulder = getPointByName("rightShoulder");
+        const leftHip = getPointByName("leftHip");
+        const rightHip = getPointByName("rightHip");
+
+        if (leftShoulder.tracked && rightShoulder.tracked && leftHip.tracked && rightHip.tracked) {
+          const upperMidX = (leftShoulder.smoothedX + rightShoulder.smoothedX) * 0.5;
+          const upperMidY = (leftShoulder.smoothedY + rightShoulder.smoothedY) * 0.5;
+          const lowerMidX = (leftHip.smoothedX + rightHip.smoothedX) * 0.5;
+          const lowerMidY = (leftHip.smoothedY + rightHip.smoothedY) * 0.5;
+          const torsoDots = 24;
+
+          for (let i = 0; i < torsoDots; i += 1) {
+            const t = i / (torsoDots - 1);
+            const x = lerp(upperMidX, lowerMidX, t) + Math.sin(time * 0.002 + i) * shoulderWidth * 0.015;
+            const y = lerp(upperMidY, lowerMidY, t);
+            drawParticle(x, y, 0.82, 0.09, flashBoost, t * 5);
+          }
+        }
+      }
+
+      drawJointParticles(time, flashBoost);
+    }
+
+    async function processPose() {
+      if (!poseLandmarker || sourceVideo.readyState < 2 || !sourceVideo.videoWidth) {
+        return;
+      }
+
+      try {
+        const results = poseLandmarker.detect(sourceVideo);
+        updateLandmarks(results.landmarks?.[0] || null, performance.now());
+      } catch (error) {
+        console.warn("姿态识别帧处理失败", error);
+      }
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      smoothPoints();
+      updateAudioFromMotion(now);
+      render(now);
+      lastFrameTime = now;
+    }
+
+    function startPoseLoop() {
+      if (detectTimer) {
+        clearInterval(detectTimer);
+      }
+      detectTimer = window.setInterval(processPose, Math.round(1000 / CONFIG.POSE_FPS));
+    }
+
+    async function connectCamera() {
+      setStatus("请求摄像头权限");
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: CONFIG.CAMERA_WIDTH },
+          height: { ideal: CONFIG.CAMERA_HEIGHT },
+          facingMode: CONFIG.CAMERA_FACING_MODE
+        },
+        audio: false
+      });
+
+      sourceVideo.srcObject = cameraStream;
+      await sourceVideo.play();
+      setStatus("摄像头已连接，等待进入画面");
+    }
+
+    async function init() {
+      resize();
+      window.addEventListener("resize", resize);
+      initAudioEngine();
+
+      try {
+        await connectCamera();
+        await createPoseLandmarker();
+        startPoseLoop();
+        requestAnimationFrame(animate);
+      } catch (error) {
+        console.error(error);
+        setStatus("摄像头或模型初始化失败");
+      }
+    }
+
+    window.addEventListener("pagehide", () => {
+      if (detectTimer) {
+        clearInterval(detectTimer);
+      }
+      poseLandmarker?.close?.();
+      if (audioState.schedulerId) {
+        clearInterval(audioState.schedulerId);
+      }
+      if (audioState.context && audioState.context.state !== "closed") {
+        audioState.context.close();
+      }
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => track.stop());
+      }
+      sourceVideo.srcObject = null;
+    });
+
+    init();
+  </script>
+</body>
+</html>
