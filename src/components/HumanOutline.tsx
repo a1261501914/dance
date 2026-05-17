@@ -3,7 +3,6 @@ import type { PoseLandmarkPoint } from '@/types/session'
 
 interface HumanOutlineProps {
   landmarks?: Partial<Record<string, PoseLandmarkPoint>>
-  silhouette?: { x: number; y: number }[]
   idle?: boolean
   className?: string
 }
@@ -45,10 +44,10 @@ function toViewPoint(point: { x: number; y: number }) {
   }
 }
 
-export function HumanOutline({ landmarks, silhouette, idle = false, className }: HumanOutlineProps) {
+export function HumanOutline({ landmarks, idle = false, className }: HumanOutlineProps) {
   const pose = !landmarks || !Object.keys(landmarks).length ? IDLE_POSE : landmarks
 
-  const { segments, torso, head, pointCloud } = useMemo(() => {
+  const { segments, torso, head } = useMemo(() => {
     const activePose = pose
     const leftShoulder = activePose.leftShoulder
     const rightShoulder = activePose.rightShoulder
@@ -77,22 +76,12 @@ export function HumanOutline({ landmarks, silhouette, idle = false, className }:
           }
         : null
 
-    const nextPointCloud = (silhouette ?? []).slice(0, 1800).map((point, index) => {
-      const mapped = toViewPoint(point)
-      return {
-        id: `${index}-${mapped.x.toFixed(2)}-${mapped.y.toFixed(2)}`,
-        x: mapped.x,
-        y: mapped.y,
-      }
-    })
-
     return {
       segments: nextSegments,
       torso: nextTorso,
       head: nextHead,
-      pointCloud: nextPointCloud,
     }
-  }, [pose, silhouette])
+  }, [pose])
 
   return (
     <div className={className ?? 'relative h-full w-full'}>
@@ -110,51 +99,43 @@ export function HumanOutline({ landmarks, silhouette, idle = false, className }:
 
         <rect x="0" y="0" width="100" height="140" fill="transparent" />
 
-        {pointCloud.length ? (
-          <g filter="url(#outline-glow)">
-            {pointCloud.map((point) => (
-              <circle key={point.id} cx={point.x} cy={point.y} r={0.55} fill="rgba(214,240,255,0.95)" />
-            ))}
-          </g>
-        ) : (
-          <g filter="url(#outline-glow)" className={idle ? 'animate-pulse' : undefined}>
-            {head ? (
-              <ellipse
-                cx={head.cx}
-                cy={head.cy}
-                rx={head.rx}
-                ry={head.ry}
-                fill="rgba(148, 214, 255, 0.08)"
-                stroke="rgba(220, 244, 255, 0.95)"
-                strokeWidth="1.25"
-              />
-            ) : null}
-            {torso ? (
-              <polygon
-                points={torso}
-                fill="rgba(148, 214, 255, 0.08)"
-                stroke="rgba(220, 244, 255, 0.92)"
-                strokeWidth="1.25"
-                strokeLinejoin="round"
-              />
-            ) : null}
-            {segments.map((segment) => (
-              <line
-                key={`${segment.from.x}-${segment.from.y}-${segment.to.x}-${segment.to.y}`}
-                x1={segment.from.x}
-                y1={segment.from.y}
-                x2={segment.to.x}
-                y2={segment.to.y}
-                stroke="rgba(220, 244, 255, 0.95)"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            ))}
-            {Object.values(pose).map((point, index) =>
-              point ? <circle key={`${index}-${point.x}-${point.y}`} cx={point.x * 100} cy={point.y * 140} r={1.1} fill="rgba(255,255,255,0.92)" /> : null,
-            )}
-          </g>
-        )}
+        <g filter="url(#outline-glow)" className={idle ? 'animate-pulse' : undefined}>
+          {head ? (
+            <ellipse
+              cx={head.cx}
+              cy={head.cy}
+              rx={head.rx}
+              ry={head.ry}
+              fill="rgba(148, 214, 255, 0.08)"
+              stroke="rgba(220, 244, 255, 0.95)"
+              strokeWidth="1.25"
+            />
+          ) : null}
+          {torso ? (
+            <polygon
+              points={torso}
+              fill="rgba(148, 214, 255, 0.08)"
+              stroke="rgba(220, 244, 255, 0.92)"
+              strokeWidth="1.25"
+              strokeLinejoin="round"
+            />
+          ) : null}
+          {segments.map((segment) => (
+            <line
+              key={`${segment.from.x}-${segment.from.y}-${segment.to.x}-${segment.to.y}`}
+              x1={segment.from.x}
+              y1={segment.from.y}
+              x2={segment.to.x}
+              y2={segment.to.y}
+              stroke="rgba(220, 244, 255, 0.95)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          ))}
+          {Object.values(pose).map((point, index) =>
+            point ? <circle key={`${index}-${point.x}-${point.y}`} cx={point.x * 100} cy={point.y * 140} r={1.1} fill="rgba(255,255,255,0.92)" /> : null,
+          )}
+        </g>
       </svg>
     </div>
   )

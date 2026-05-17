@@ -4,9 +4,8 @@ import type { PoseLandmarkPoint } from '@/types/session'
 
 interface ParticleStageProps {
   landmarks?: Partial<Record<string, PoseLandmarkPoint>>
-  silhouette?: { x: number; y: number }[]
   idle?: boolean
-  mode?: 'cloud' | 'outline' | 'silhouette'
+  mode?: 'cloud' | 'outline'
   className?: string
 }
 
@@ -95,33 +94,10 @@ function createIdlePose(time: number) {
   return pose as Partial<Record<string, PoseLandmarkPoint>>
 }
 
-function sampleSilhouette(points: { x: number; y: number }[]) {
-  if (!points.length) return []
-  const samples: { x: number; y: number; z: number; edge: number }[] = []
-
-  for (let index = 0; index < points.length; index += 1) {
-    const p = points[index]
-    const z = (Math.random() - 0.5) * 0.06
-    samples.push({
-      x: p.x + (Math.random() - 0.5) * 0.0009,
-      y: p.y + (Math.random() - 0.5) * 0.0009,
-      z,
-      edge: 0.22,
-    })
-  }
-
-  samples.push(...samples.slice(0, 120))
-  return samples
-}
-
 function sampleBody(
   landmarks: Partial<Record<string, PoseLandmarkPoint>>,
-  mode: 'cloud' | 'outline' | 'silhouette',
-  silhouette: { x: number; y: number }[] | undefined,
+  mode: 'cloud' | 'outline',
 ) {
-  if (mode === 'silhouette' && silhouette?.length) {
-    return sampleSilhouette(silhouette)
-  }
   const ls = landmarks.leftShoulder
   const rs = landmarks.rightShoulder
   const le = landmarks.leftElbow
@@ -271,12 +247,10 @@ function sampleBody(
   return samples
 }
 
-export function ParticleStage({ landmarks, silhouette, idle = false, mode = 'cloud', className }: ParticleStageProps) {
+export function ParticleStage({ landmarks, idle = false, mode = 'cloud', className }: ParticleStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const latestLandmarks = useRef(landmarks)
   latestLandmarks.current = landmarks
-  const latestSilhouette = useRef(silhouette)
-  latestSilhouette.current = silhouette
 
   const idlePose = useMemo(() => createIdlePose(0), [])
 
@@ -354,15 +328,15 @@ export function ParticleStage({ landmarks, silhouette, idle = false, mode = 'clo
       frame += 1
       const time = frame / 60
       material.uniforms.uTime.value = time
-      material.uniforms.uSizeMul.value = mode === 'silhouette' ? 0.52 : mode === 'outline' ? 0.8 : 1
-      material.uniforms.uAlphaMul.value = mode === 'silhouette' ? 0.92 : 1
-      material.uniforms.uPulseMix.value = mode === 'silhouette' ? 0.12 : 1
+      material.uniforms.uSizeMul.value = mode === 'outline' ? 0.8 : 1
+      material.uniforms.uAlphaMul.value = 1
+      material.uniforms.uPulseMix.value = 1
       const pose = idle || !latestLandmarks.current || !Object.keys(latestLandmarks.current).length ? createIdlePose(time) : { ...idlePose, ...latestLandmarks.current }
-      const body = sampleBody(pose, mode, latestSilhouette.current)
+      const body = sampleBody(pose, mode)
       const buffer = geometry.getAttribute('position') as THREE.BufferAttribute
       const edgeBuffer = geometry.getAttribute('edgeMix') as THREE.BufferAttribute
-      const driftThreshold = mode === 'outline' ? 0.86 : mode === 'silhouette' ? 0.9 : 0.55
-      const noiseScale = mode === 'silhouette' ? 0.00075 : 0.002
+      const driftThreshold = mode === 'outline' ? 0.86 : 0.55
+      const noiseScale = 0.002
       for (let index = 0; index < POINT_COUNT; index += 1) {
         const target = body[index % body.length] ?? { x: 0.5, y: 0.5, z: 0, edge: 1 }
         const base = index * 3

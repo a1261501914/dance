@@ -26,7 +26,7 @@ function pushLayer(layers: string[], available: string[], index: number, conditi
 export function mapMetricsToMusicState(genre: GenreMode, metrics: MotionMetrics, seedProfile: MusicSeedProfile) {
   const bpm = Math.round(66 + metrics.motionEnergy * 74 + seedProfile.density * 6)
   const filterCutoff = 720 + metrics.movementAmplitude * 3200 + seedProfile.sparkle * 600
-  const volume = 0.16 + metrics.movementAmplitude * 0.46 + metrics.motionEnergy * 0.08
+  const volume = 0.26 + metrics.movementAmplitude * 0.5 + metrics.motionEnergy * 0.12
   const reverbMix = 0.16 + (1 - metrics.rhythmStability) * 0.14 + seedProfile.openness * 0.1
   const delayMix = 0.06 + metrics.movementChaos * 0.22 + seedProfile.glitch * 0.08
   const stereoWidth = 0.25 + metrics.movementAmplitude * 0.35 + seedProfile.openness * 0.22
@@ -41,7 +41,7 @@ export function mapMetricsToMusicState(genre: GenreMode, metrics: MotionMetrics,
     if (genre === 'classical') pushLayer(layers, available, 2, seedProfile.openness > 0.55)
     if (genre === 'jazz') pushLayer(layers, available, 5, seedProfile.noise > 0.45)
     if (genre === 'pop') pushLayer(layers, available, 8, seedProfile.sparkle > 0.5)
-    return { bpm, filterCutoff, volume: 0.12, reverbMix, delayMix, stereoWidth, drive, harmonicOpen, density, layers }
+    return { bpm, filterCutoff, volume: 0.2, reverbMix, delayMix, stereoWidth, drive, harmonicOpen, density, layers }
   }
 
   pushLayer(layers, available, 0, true)
@@ -60,7 +60,7 @@ export function mapMetricsToMusicState(genre: GenreMode, metrics: MotionMetrics,
   return {
     bpm,
     filterCutoff,
-    volume: Math.min(0.72, volume),
+    volume: Math.min(0.88, volume),
     reverbMix: Math.min(0.48, reverbMix),
     delayMix: Math.min(0.34, delayMix),
     stereoWidth: Math.min(0.92, stereoWidth),

@@ -72,7 +72,7 @@ export default function ResultScreen() {
   }
 
   if (!session) {
-    return <main className="grid min-h-screen place-items-center bg-black text-white">正在加载结果页...</main>
+    return <main className="grid min-h-screen place-items-center bg-black text-white">正在加载结果页面...</main>
   }
 
   return (

@@ -57,6 +57,7 @@ export class InteractiveMusicEngine {
   private lastSnareTriggerAt = 0
   private lastHatTriggerAt = 0
   private lastPercTriggerAt = 0
+  private disposed = false
 
   constructor() {
     this.setupNodes()
@@ -69,7 +70,7 @@ export class InteractiveMusicEngine {
   private setupNodes() {
     this.idleBus = new Tone.Gain(0)
     this.experienceBus = new Tone.Gain(0)
-    this.master = new Tone.Gain(0.72)
+    this.master = new Tone.Gain(0.9)
     this.masterFilter = new Tone.Filter(2200, 'lowpass')
     this.reverb = new Tone.Reverb({ decay: 6.5, wet: 0.24, preDelay: 0.02 })
     this.idleReverb = new Tone.Reverb({ decay: 7.5, wet: 0.34, preDelay: 0.04 })
@@ -296,36 +297,40 @@ export class InteractiveMusicEngine {
   }
 
   setMode(mode: EngineMode, fade = 1.2) {
+    if (this.disposed) return
     this.mode = mode
-    this.idleBus.gain.rampTo(mode === 'idle' ? 0.52 : 0, fade)
-    this.experienceBus.gain.rampTo(mode === 'experience' ? 0.68 : 0, fade)
+    this.idleBus.gain.rampTo(mode === 'idle' ? 0.58 : 0, fade)
+    this.experienceBus.gain.rampTo(mode === 'experience' ? 0.82 : 0, fade)
   }
 
   async start() {
+    if (this.disposed) return
     await Tone.start()
     this.applyVoiceCharacter()
     if (!this.started) {
       this.loops.forEach((loop) => loop.start(0))
-      Tone.Transport.start('+0.05')
+      Tone.Transport.start('+0.01')
       this.started = true
     }
   }
 
   stop() {
+    if (this.disposed) return
     Tone.Transport.stop()
     this.started = false
   }
 
   update(metrics: MotionMetrics) {
+    if (this.disposed) return
     const mapped = mapMetricsToMusicState(this.genre, metrics, this.seedProfile)
     this.currentLayers = mapped.layers
-    Tone.Transport.bpm.rampTo(mapped.bpm, 0.35)
-    this.master.gain.rampTo(mapped.volume, 0.35)
-    this.masterFilter.frequency.rampTo(mapped.filterCutoff, 0.4)
-    this.reverb.wet.rampTo(mapped.reverbMix, 0.35)
-    this.delay.wet.rampTo(mapped.delayMix, 0.25)
-    this.delay.feedback.rampTo(0.16 + mapped.delayMix * 0.8, 0.25)
-    this.widener.width.rampTo(mapped.stereoWidth, 0.35)
+    Tone.Transport.bpm.rampTo(mapped.bpm, 0.16)
+    this.master.gain.rampTo(mapped.volume, 0.14)
+    this.masterFilter.frequency.rampTo(mapped.filterCutoff, 0.18)
+    this.reverb.wet.rampTo(mapped.reverbMix, 0.18)
+    this.delay.wet.rampTo(mapped.delayMix, 0.14)
+    this.delay.feedback.rampTo(0.16 + mapped.delayMix * 0.8, 0.14)
+    this.widener.width.rampTo(mapped.stereoWidth, 0.18)
     this.saturation.distortion = mapped.drive
 
     if (metrics.detected && metrics.motionEnergy > 0.05) {
@@ -375,6 +380,7 @@ export class InteractiveMusicEngine {
   }
 
   updateIdleIntensity(level: number) {
+    if (this.disposed) return
     const target = 0.18 + level * 0.18
     this.idleReverb.wet.rampTo(0.22 + level * 0.16, 0.4)
     this.masterFilter.frequency.rampTo(1400 + level * 1200, 0.5)
@@ -404,8 +410,11 @@ export class InteractiveMusicEngine {
   }
 
   dispose() {
+    if (this.disposed) return
+    this.disposed = true
     this.stop()
     this.loops.forEach((loop) => loop.dispose())
+    this.loops = []
     this.idlePad.dispose()
     this.idleBass.dispose()
     this.idlePulse.dispose()

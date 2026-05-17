@@ -63,6 +63,12 @@ export default function ExperienceScreen() {
     const nextIdle = absentMs > 5000
     setIdleMode(nextIdle)
     if (nextIdle) {
+      if (sessionStartedRef.current) {
+        sessionStartedRef.current = false
+        setSessionStarted(false)
+        setCountdown(30)
+        summaryRef.current = { energy: [], amplitude: [], rhythm: [] }
+      }
       engineRef.current?.setMode('idle', 1.2)
       engineRef.current?.updateIdleIntensity(0.8)
     } else {
@@ -78,7 +84,7 @@ export default function ExperienceScreen() {
   }, [])
 
   useEffect(() => {
-    if (!sessionStarted) return
+    if (!sessionStarted || idleMode) return
     const timer = window.setInterval(() => {
       setCountdown((current) => {
         if (current <= 1) {
@@ -91,7 +97,8 @@ export default function ExperienceScreen() {
           const rhythm = avg(summaryRef.current.rhythm)
           const bodyRatio =
             snapshotLandmarks.leftShoulder && snapshotLandmarks.rightShoulder && snapshotLandmarks.leftHip && snapshotLandmarks.rightHip
-              ? Math.abs(snapshotLandmarks.rightShoulder.x - snapshotLandmarks.leftShoulder.x) / Math.max(0.01, Math.abs(snapshotLandmarks.rightHip.y - snapshotLandmarks.leftShoulder.y))
+              ? Math.abs(snapshotLandmarks.rightShoulder.x - snapshotLandmarks.leftShoulder.x) /
+                Math.max(0.01, Math.abs(snapshotLandmarks.rightHip.y - snapshotLandmarks.leftShoulder.y))
               : 1
           const seed = generateMotionSeed({
             genre,
@@ -136,12 +143,12 @@ export default function ExperienceScreen() {
       })
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [genre, navigate, sessionStarted, setSummary])
+  }, [genre, idleMode, navigate, sessionStarted, setSummary])
 
   const stats = useMemo(
     () => [
       { label: 'BPM', value: metrics.bpm },
-      { label: 'motionEnergy', value: Math.round(metrics.motionEnergy * 100) },
+      { label: 'Motion Energy', value: Math.round(metrics.motionEnergy * 100) },
       { label: '当前风格', value: genre.toUpperCase() },
       { label: '当前状态', value: idleMode ? 'Idle Mode' : 'Experience Mode' },
       { label: '激活 Layer', value: (engineRef.current?.getActiveLayers() ?? metrics.activeLayers).join(', ') },
@@ -155,11 +162,7 @@ export default function ExperienceScreen() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(170,220,255,0.12),transparent_36%)]" />
       <div className="relative grid min-h-screen grid-cols-[1.2fr_0.8fr] gap-8 px-10 py-8">
         <div className="relative rounded-[2.5rem] border border-white/10 bg-white/[0.03]">
-          {idleMode ? (
-            <StickFigure className="relative h-full w-full" idle />
-          ) : (
-            <StickFigure landmarks={landmarks} className="h-full w-full" />
-          )}
+          {idleMode ? <StickFigure className="relative h-full w-full" idle /> : <StickFigure landmarks={landmarks} className="h-full w-full" />}
           {idleMode ? (
             <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center">
               <div className="rounded-full border border-sky-100/20 bg-black/35 px-6 py-3 text-sm tracking-[0.28em] text-white/70">
@@ -190,7 +193,7 @@ export default function ExperienceScreen() {
             {permissionError ||
               (idleMode
                 ? '当前为 Idle Mode：Ambient 热场音乐与数字舞者正在待机，镜头前无人超过 5 秒后会自动进入该状态。'
-                : '系统正在根据动作速度、幅度、节奏稳定性与主要动作区域驱动实时音乐演化。')}
+                : '系统正在根据动作速度、幅度、节奏稳定性与主要动作区域驱动实时音乐与鼓点互动。')}
           </div>
         </aside>
       </div>

@@ -38,14 +38,14 @@ export function usePoseAnalyzer(enabled: boolean) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [metrics, setMetrics] = useState<MotionMetrics>(DEFAULT_METRICS)
   const [landmarks, setLandmarks] = useState<LandmarkMap>({})
-  const [silhouette, setSilhouette] = useState<{ x: number; y: number }[]>([])
   const [permissionError, setPermissionError] = useState('')
   const streamRef = useRef<MediaStream | null>(null)
   const prevRef = useRef<LandmarkMap>({})
   const rhythmPeaksRef = useRef<number[]>([])
   const rafRef = useRef<number>(0)
   const poseRef = useRef<Pose | null>(null)
-  const maskCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const inFlightRef = useRef(false)
+  const lastProcessAtRef = useRef(0)
 
   const teardown = () => {
     if (rafRef.current) {
@@ -58,6 +58,7 @@ export function usePoseAnalyzer(enabled: boolean) {
     }
     poseRef.current?.close()
     poseRef.current = null
+    inFlightRef.current = false
   }
 
   useEffect(() => {
@@ -67,11 +68,6 @@ export function usePoseAnalyzer(enabled: boolean) {
 
     let mounted = true
     const video = videoRef.current
-    const maskCanvas = document.createElement('canvas')
-    maskCanvas.width = 160
-    maskCanvas.height = 120
-    maskCanvasRef.current = maskCanvas
-    const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true })
 
     const buildMetrics = (nextLandmarks: LandmarkMap) => {
       const trackedKeys = Object.keys(POINTS) as (keyof typeof POINTS)[]
@@ -87,9 +83,8 @@ export function usePoseAnalyzer(enabled: boolean) {
       trackedKeys.forEach((key) => {
         const current = nextLandmarks[key]
         const previous = prevRef.current[key]
-        if (!current) {
-          return
-        }
+        if (!current) return
+
         minX = Math.min(minX, current.x)
         minY = Math.min(minY, current.y)
         maxX = Math.max(maxX, current.x)
@@ -103,14 +98,14 @@ export function usePoseAnalyzer(enabled: boolean) {
       })
 
       const pointCount = Object.keys(nextLandmarks).length || 1
-      const energy = Math.min(1, speedSum / (pointCount * 0.045))
-      const amplitude = Math.min(1, ((maxX - minX) + (maxY - minY)) * 0.6)
+      const energy = Math.min(1, speedSum / (pointCount * 0.04))
+      const amplitude = Math.min(1, ((maxX - minX) + (maxY - minY)) * 0.62)
       const chaos = Math.min(1, Math.abs(armEnergy - legEnergy) + Math.abs(torsoEnergy - armEnergy))
       const now = performance.now()
 
-      if (energy > 0.45) {
+      if (energy > 0.38) {
         const peaks = rhythmPeaksRef.current
-        if (!peaks.length || now - peaks[peaks.length - 1] > 260) {
+        if (!peaks.length || now - peaks[peaks.length - 1] > 220) {
           peaks.push(now)
           if (peaks.length > 6) peaks.shift()
         }
@@ -124,7 +119,8 @@ export function usePoseAnalyzer(enabled: boolean) {
         const variance = diffs.reduce((sum, value) => sum + (value - avg) ** 2, 0) / diffs.length
         rhythmStability = Math.max(0, 1 - variance / 80000)
       }
-      if (energy > 0.34 && (armEnergy > 0.018 || legEnergy > 0.018 || torsoEnergy > 0.014)) {
+
+      if (energy > 0.24 && (armEnergy > 0.012 || legEnergy > 0.012 || torsoEnergy > 0.01)) {
         beatPulse = true
       }
 
@@ -142,12 +138,12 @@ export function usePoseAnalyzer(enabled: boolean) {
         movementAmplitude: amplitude,
         rhythmStability,
         dominantMovement,
-        armEnergy: Math.min(1, armEnergy / 0.075),
-        torsoEnergy: Math.min(1, torsoEnergy / 0.06),
-        legEnergy: Math.min(1, legEnergy / 0.075),
+        armEnergy: Math.min(1, armEnergy / 0.06),
+        torsoEnergy: Math.min(1, torsoEnergy / 0.05),
+        legEnergy: Math.min(1, legEnergy / 0.06),
         beatPulse,
-        bpm: Math.round(72 + energy * 68),
-        activeLayers: energy < 0.12 ? ['Ambient'] : energy < 0.3 ? ['Ambient', 'Groove'] : ['Ambient', 'Groove', 'Lead'],
+        bpm: Math.round(76 + energy * 72),
+        activeLayers: energy < 0.1 ? ['Ambient'] : energy < 0.26 ? ['Ambient', 'Groove'] : ['Ambient', 'Groove', 'Lead'],
         movementChaos: Math.min(1, chaos),
         detected: pointCount >= 6,
       }
@@ -160,20 +156,22 @@ export function usePoseAnalyzer(enabled: boolean) {
     const pose = new Pose({
       locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
     })
+
     pose.setOptions({
-      modelComplexity: 1,
+      modelComplexity: 0,
       selfieMode: true,
-      smoothLandmarks: true,
-      enableSegmentation: true,
-      minDetectionConfidence: 0.55,
-      minTrackingConfidence: 0.55,
+      smoothLandmarks: false,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.45,
     })
+
     pose.onResults((results) => {
       if (!mounted) return
+
       const next: LandmarkMap = {}
       ;(Object.entries(POINTS) as [keyof typeof POINTS, number][]).forEach(([key, index]) => {
         const landmark = results.poseLandmarks?.[index]
-        if (landmark && (landmark.visibility ?? 1) > 0.35) {
+        if (landmark && (landmark.visibility ?? 1) > 0.32) {
           next[key] = {
             x: landmark.x,
             y: landmark.y,
@@ -182,59 +180,21 @@ export function usePoseAnalyzer(enabled: boolean) {
           }
         }
       })
-      if (maskCtx && results.segmentationMask) {
-        maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height)
-        maskCtx.drawImage(results.segmentationMask, 0, 0, maskCanvas.width, maskCanvas.height)
-        const data = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data
-        const width = maskCanvas.width
-        const height = maskCanvas.height
-        const threshold = 170
-        const maxPoints = 3600
-        const edgePoints: { x: number; y: number }[] = []
-        let seen = 0
 
-        for (let y = 1; y < height - 1; y += 3) {
-          for (let x = 1; x < width - 1; x += 3) {
-            const idx = (y * width + x) * 4 + 3
-            const a = data[idx]
-            if (a <= threshold) continue
-            const left = data[idx - 4]
-            const right = data[idx + 4]
-            const up = data[idx - width * 4]
-            const down = data[idx + width * 4]
-            if (left > threshold && right > threshold && up > threshold && down > threshold) continue
-
-            const p = { x: (x + 0.5) / width, y: (y + 0.5) / height }
-            if (edgePoints.length < maxPoints) {
-              edgePoints.push(p)
-            } else {
-              seen += 1
-              const keepChance = maxPoints / (maxPoints + seen)
-              if (Math.random() < keepChance) {
-                edgePoints[Math.floor(Math.random() * edgePoints.length)] = p
-              }
-            }
-          }
-        }
-
-        setSilhouette(edgePoints)
+      if (Object.keys(next).length >= 6) {
+        buildMetrics(next)
       } else {
-        setSilhouette([])
-      }
-
-      if (Object.keys(next).length >= 6) buildMetrics(next)
-      else {
         setMetrics(DEFAULT_METRICS)
         setLandmarks({})
-        setSilhouette([])
       }
     })
+
     poseRef.current = pose
 
     const init = async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 540 } },
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } },
           audio: false,
         })
         streamRef.current = stream
@@ -246,9 +206,28 @@ export function usePoseAnalyzer(enabled: boolean) {
             rafRef.current = requestAnimationFrame(tick)
             return
           }
-          await pose.send({ image: video })
+
+          const now = performance.now()
+          if (inFlightRef.current || now - lastProcessAtRef.current < 33) {
+            rafRef.current = requestAnimationFrame(tick)
+            return
+          }
+
+          inFlightRef.current = true
+          try {
+            await pose.send({ image: video })
+            lastProcessAtRef.current = now
+          } catch (error) {
+            if (mounted) {
+              setPermissionError(error instanceof Error ? error.message : '姿态识别处理中断')
+            }
+          } finally {
+            inFlightRef.current = false
+          }
+
           rafRef.current = requestAnimationFrame(tick)
         }
+
         tick()
       } catch (error) {
         setPermissionError(error instanceof Error ? error.message : '摄像头启动失败')
@@ -267,10 +246,9 @@ export function usePoseAnalyzer(enabled: boolean) {
     () => ({
       videoRef,
       landmarks,
-      silhouette,
       metrics,
       permissionError,
     }),
-    [landmarks, metrics, permissionError, silhouette],
+    [landmarks, metrics, permissionError],
   )
 }
