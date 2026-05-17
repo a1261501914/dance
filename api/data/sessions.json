@@ -1,5 +1,426 @@
 [
   {
+    "id": "77HVLY",
+    "genre": "classical",
+    "seed": "M-1Y8PAXF",
+    "personaTitle": "量子咏叹体",
+    "personaSubtitle": "节奏、幅度与能量共同塑造了这段专属人格频谱",
+    "avgEnergy": 0.09083635672908087,
+    "avgAmplitude": 0.6138825277324375,
+    "rhythmStability": 0.12466203025612355,
+    "dominantMovement": "arms",
+    "tempo": 78,
+    "layers": [
+      "Strings Drone",
+      "Choir"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {
+      "leftShoulder": {
+        "x": 0.5304118990898132,
+        "y": 0.29773029685020447,
+        "z": -0.27626627683639526,
+        "visibility": 0.9996116161346436
+      },
+      "rightShoulder": {
+        "x": 0.346736878156662,
+        "y": 0.3729137182235718,
+        "z": 0.09798796474933624,
+        "visibility": 0.9989780783653259
+      },
+      "leftElbow": {
+        "x": 0.48883408308029175,
+        "y": 0.5597807765007019,
+        "z": -0.5038073658943176,
+        "visibility": 0.9851305484771729
+      },
+      "rightElbow": {
+        "x": 0.32218462228775024,
+        "y": 0.5501391887664795,
+        "z": -0.18711528182029724,
+        "visibility": 0.9719814658164978
+      },
+      "leftWrist": {
+        "x": 0.408959299325943,
+        "y": 0.2851087152957916,
+        "z": -0.4769335687160492,
+        "visibility": 0.9951895475387573
+      },
+      "rightWrist": {
+        "x": 0.4046840965747833,
+        "y": 0.3150859475135803,
+        "z": -0.5999966263771057,
+        "visibility": 0.9094990491867065
+      },
+      "leftHip": {
+        "x": 0.49469712376594543,
+        "y": 0.9210818409919739,
+        "z": -0.11758264899253845,
+        "visibility": 0.761370062828064
+      },
+      "rightHip": {
+        "x": 0.37966158986091614,
+        "y": 0.9199963212013245,
+        "z": 0.11930195242166519,
+        "visibility": 0.7968286275863647
+      }
+    },
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:20:15.801Z"
+  },
+  {
+    "id": "GDYH29",
+    "genre": "jazz",
+    "seed": "M-CG8EWF",
+    "personaTitle": "午夜流动体",
+    "personaSubtitle": "这是属于你身体运动特征的声场签名",
+    "avgEnergy": 0.16874119344229785,
+    "avgAmplitude": 0.7061400654554568,
+    "rhythmStability": 0.3319581302637849,
+    "dominantMovement": "arms",
+    "tempo": 83,
+    "layers": [
+      "Atmosphere",
+      "Upright Bass",
+      "Brush Drum",
+      "Jazz Piano",
+      "Sax Texture",
+      "Vinyl Noise",
+      "Ride Cymbal",
+      "Chord Stabs",
+      "Delay FX"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {
+      "leftShoulder": {
+        "x": 0.6121471524238586,
+        "y": 0.30568528175354004,
+        "z": -0.11646510660648346,
+        "visibility": 0.9994062781333923
+      },
+      "rightShoulder": {
+        "x": 0.3384200632572174,
+        "y": 0.30329474806785583,
+        "z": -0.035103801637887955,
+        "visibility": 0.9988625049591064
+      },
+      "leftElbow": {
+        "x": 0.66920405626297,
+        "y": 0.7350745797157288,
+        "z": -0.27975592017173767,
+        "visibility": 0.9869409799575806
+      },
+      "rightElbow": {
+        "x": 0.2112526297569275,
+        "y": 0.6862398982048035,
+        "z": -0.27888140082359314,
+        "visibility": 0.9756380319595337
+      },
+      "leftWrist": {
+        "x": 0.682694673538208,
+        "y": 0.5632287859916687,
+        "z": -0.6538955569267273,
+        "visibility": 0.9811784625053406
+      },
+      "rightWrist": {
+        "x": 0.236705482006073,
+        "y": 0.2898837924003601,
+        "z": -0.7467249035835266,
+        "visibility": 0.9657893776893616
+      },
+      "leftHip": {
+        "x": 0.5554662942886353,
+        "y": 0.9522916674613953,
+        "z": -0.02089795656502247,
+        "visibility": 0.9598513841629028
+      },
+      "rightHip": {
+        "x": 0.40021994709968567,
+        "y": 0.9547556638717651,
+        "z": 0.02274223417043686,
+        "visibility": 0.9607668519020081
+      }
+    },
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:19:23.059Z"
+  },
+  {
+    "id": "M8BNMK",
+    "genre": "pop",
+    "seed": "M-1KU7NUG",
+    "personaTitle": "电磁舞感体",
+    "personaSubtitle": "节奏、幅度与能量共同塑造了这段专属人格频谱",
+    "avgEnergy": 0.12807508003274284,
+    "avgAmplitude": 0.6876766263893273,
+    "rhythmStability": 0.19153883596486027,
+    "dominantMovement": "arms",
+    "tempo": 81,
+    "layers": [
+      "Ambient Pad"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {
+      "leftShoulder": {
+        "x": 0.6506032347679138,
+        "y": 0.5093123912811279,
+        "z": -1.042550802230835,
+        "visibility": 0.9961344003677368
+      },
+      "rightShoulder": {
+        "x": 0.26694679260253906,
+        "y": 0.48200079798698425,
+        "z": -0.9623547196388245,
+        "visibility": 0.9987398386001587
+      },
+      "leftElbow": {
+        "x": 0.7081185579299927,
+        "y": 0.9022483825683594,
+        "z": -1.160265326499939,
+        "visibility": 0.8234398365020752
+      },
+      "rightElbow": {
+        "x": 0.21130362153053284,
+        "y": 0.902786910533905,
+        "z": -1.1340711116790771,
+        "visibility": 0.8564023971557617
+      },
+      "leftWrist": {
+        "x": 0.7082422375679016,
+        "y": 1.1810237169265747,
+        "z": -1.6554070711135864,
+        "visibility": 0.6130935549736023
+      },
+      "rightWrist": {
+        "x": 0.22272053360939026,
+        "y": 0.9996716380119324,
+        "z": -1.7754276990890503,
+        "visibility": 0.6869597434997559
+      },
+      "leftHip": {
+        "x": 0.5498440861701965,
+        "y": 1.0120315551757812,
+        "z": 0.009384971112012863,
+        "visibility": 0.5216617584228516
+      },
+      "rightHip": {
+        "x": 0.3679735064506531,
+        "y": 1.062680721282959,
+        "z": -0.008232506923377514,
+        "visibility": 0.6357454657554626
+      }
+    },
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:14:38.757Z"
+  },
+  {
+    "id": "72TPUT",
+    "genre": "classical",
+    "seed": "M-1AF0CXW",
+    "personaTitle": "量子咏叹体",
+    "personaSubtitle": "这是属于你身体运动特征的声场签名",
+    "avgEnergy": 0.2664907274514369,
+    "avgAmplitude": 0.6946225273920514,
+    "rhythmStability": 0.3739687406923048,
+    "dominantMovement": "arms",
+    "tempo": 90,
+    "layers": [
+      "Strings Drone",
+      "Piano Arpeggio",
+      "Choir",
+      "High Strings",
+      "Sub Boom",
+      "Reverse Texture"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {
+      "leftShoulder": {
+        "x": 0.5581579208374023,
+        "y": 0.3806864321231842,
+        "z": -0.04159978777170181,
+        "visibility": 0.9998731017112732
+      },
+      "rightShoulder": {
+        "x": 0.34628555178642273,
+        "y": 0.4159495532512665,
+        "z": -0.029462359845638275,
+        "visibility": 0.9999281167984009
+      },
+      "leftElbow": {
+        "x": 0.6694896221160889,
+        "y": 0.5565261244773865,
+        "z": -0.21725763380527496,
+        "visibility": 0.9981530904769897
+      },
+      "rightElbow": {
+        "x": 0.27963346242904663,
+        "y": 0.6490092277526855,
+        "z": -0.3493378460407257,
+        "visibility": 0.9955018758773804
+      },
+      "leftWrist": {
+        "x": 0.7186811566352844,
+        "y": 0.33010831475257874,
+        "z": -0.468865305185318,
+        "visibility": 0.9981021881103516
+      },
+      "rightWrist": {
+        "x": 0.24863621592521667,
+        "y": 0.45651718974113464,
+        "z": -0.7977750301361084,
+        "visibility": 0.9951779842376709
+      },
+      "leftHip": {
+        "x": 0.5425370335578918,
+        "y": 0.9407403469085693,
+        "z": -0.008243070915341377,
+        "visibility": 0.9291030764579773
+      },
+      "rightHip": {
+        "x": 0.41172870993614197,
+        "y": 0.9661870002746582,
+        "z": 0.010246663354337215,
+        "visibility": 0.9303337931632996
+      }
+    },
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:13:39.219Z"
+  },
+  {
+    "id": "TTBIOD",
+    "genre": "jazz",
+    "seed": "M-14354CM",
+    "personaTitle": "光晕即兴者",
+    "personaSubtitle": "你的动作在黑色空间里写出了一首独有的乐章",
+    "avgEnergy": 0.09862889620996264,
+    "avgAmplitude": 0.3225175816934188,
+    "rhythmStability": 0.3500000000000006,
+    "dominantMovement": "arms",
+    "tempo": 79,
+    "layers": [
+      "Atmosphere",
+      "Upright Bass",
+      "Brush Drum",
+      "Ride Cymbal",
+      "Chord Stabs"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {
+      "leftShoulder": {
+        "x": 0.5702994465827942,
+        "y": 0.9955515265464783,
+        "z": -0.7633997797966003,
+        "visibility": 0.9921655654907227
+      },
+      "rightShoulder": {
+        "x": 0.3231614828109741,
+        "y": 0.9963807463645935,
+        "z": -0.6981300711631775,
+        "visibility": 0.9757492542266846
+      },
+      "leftElbow": {
+        "x": 0.6191089153289795,
+        "y": 1.2077971696853638,
+        "z": -1.1385223865509033,
+        "visibility": 0.9376415610313416
+      },
+      "rightElbow": {
+        "x": 0.2586568295955658,
+        "y": 1.1606346368789673,
+        "z": -0.9153769016265869,
+        "visibility": 0.5282793045043945
+      },
+      "leftWrist": {
+        "x": 0.5746527314186096,
+        "y": 1.0590109825134277,
+        "z": -1.6005961894989014,
+        "visibility": 0.9714550971984863
+      },
+      "rightWrist": {
+        "x": 0.2882760763168335,
+        "y": 1.0234700441360474,
+        "z": -1.3885618448257446,
+        "visibility": 0.4019440710544586
+      }
+    },
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:10:43.913Z"
+  },
+  {
+    "id": "1UL9M8",
+    "genre": "jazz",
+    "seed": "M-60QCWY",
+    "personaTitle": "玻璃都会摆渡人",
+    "personaSubtitle": "这是属于你身体运动特征的声场签名",
+    "avgEnergy": 0.1410153341176002,
+    "avgAmplitude": 0.746258741323484,
+    "rhythmStability": 0.5254910276610651,
+    "dominantMovement": "balanced",
+    "tempo": 82,
+    "layers": [
+      "Atmosphere",
+      "Upright Bass",
+      "Brush Drum",
+      "Jazz Piano",
+      "Sax Texture",
+      "Vinyl Noise",
+      "Ride Cymbal",
+      "Chord Stabs"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {},
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:09:38.745Z"
+  },
+  {
+    "id": "1UL9M8",
+    "genre": "jazz",
+    "seed": "M-60QCWY",
+    "personaTitle": "玻璃都会摆渡人",
+    "personaSubtitle": "这是属于你身体运动特征的声场签名",
+    "avgEnergy": 0.1410153341176002,
+    "avgAmplitude": 0.746258741323484,
+    "rhythmStability": 0.5254910276610651,
+    "dominantMovement": "balanced",
+    "tempo": 82,
+    "layers": [
+      "Atmosphere",
+      "Upright Bass",
+      "Brush Drum",
+      "Jazz Piano",
+      "Sax Texture",
+      "Vinyl Noise",
+      "Ride Cymbal",
+      "Chord Stabs"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {},
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:09:30.338Z"
+  },
+  {
+    "id": "C204ZJ",
+    "genre": "classical",
+    "seed": "M-1VRXUVR",
+    "personaTitle": "引力弦海旅人",
+    "personaSubtitle": "这是属于你身体运动特征的声场签名",
+    "avgEnergy": 0.10310052910517707,
+    "avgAmplitude": 0.679204349719895,
+    "rhythmStability": 0.1308688646170931,
+    "dominantMovement": "balanced",
+    "tempo": 79,
+    "layers": [
+      "Strings Drone",
+      "Piano Arpeggio",
+      "High Strings",
+      "Sub Boom",
+      "Reverse Texture"
+    ],
+    "movementStyle": "漂浮游移",
+    "coverPose": {},
+    "posterImage": "",
+    "createdAt": "2026-05-17T02:05:15.036Z"
+  },
+  {
     "id": "DPQBTC",
     "genre": "classical",
     "seed": "M-F5R4VE",

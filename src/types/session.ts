@@ -14,6 +14,10 @@ export interface MotionMetrics {
   movementAmplitude: number
   rhythmStability: number
   dominantMovement: DominantMovement
+  armEnergy: number
+  torsoEnergy: number
+  legEnergy: number
+  beatPulse: boolean
   bpm: number
   activeLayers: string[]
   movementChaos: number

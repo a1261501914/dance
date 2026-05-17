@@ -22,6 +22,10 @@ const DEFAULT_METRICS: MotionMetrics = {
   movementAmplitude: 0,
   rhythmStability: 0,
   dominantMovement: 'balanced',
+  armEnergy: 0,
+  torsoEnergy: 0,
+  legEnergy: 0,
+  beatPulse: false,
   bpm: 72,
   activeLayers: ['Ambient'],
   movementChaos: 0,
@@ -34,12 +38,14 @@ export function usePoseAnalyzer(enabled: boolean) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [metrics, setMetrics] = useState<MotionMetrics>(DEFAULT_METRICS)
   const [landmarks, setLandmarks] = useState<LandmarkMap>({})
+  const [silhouette, setSilhouette] = useState<{ x: number; y: number }[]>([])
   const [permissionError, setPermissionError] = useState('')
   const streamRef = useRef<MediaStream | null>(null)
   const prevRef = useRef<LandmarkMap>({})
   const rhythmPeaksRef = useRef<number[]>([])
   const rafRef = useRef<number>(0)
   const poseRef = useRef<Pose | null>(null)
+  const maskCanvasRef = useRef<HTMLCanvasElement | null>(null)
 
   const teardown = () => {
     if (rafRef.current) {
@@ -61,6 +67,11 @@ export function usePoseAnalyzer(enabled: boolean) {
 
     let mounted = true
     const video = videoRef.current
+    const maskCanvas = document.createElement('canvas')
+    maskCanvas.width = 160
+    maskCanvas.height = 120
+    maskCanvasRef.current = maskCanvas
+    const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true })
 
     const buildMetrics = (nextLandmarks: LandmarkMap) => {
       const trackedKeys = Object.keys(POINTS) as (keyof typeof POINTS)[]
@@ -106,11 +117,15 @@ export function usePoseAnalyzer(enabled: boolean) {
       }
 
       let rhythmStability = 0.35
+      let beatPulse = false
       if (rhythmPeaksRef.current.length >= 3) {
         const diffs = rhythmPeaksRef.current.slice(1).map((value, index) => value - rhythmPeaksRef.current[index])
         const avg = diffs.reduce((sum, value) => sum + value, 0) / diffs.length
         const variance = diffs.reduce((sum, value) => sum + (value - avg) ** 2, 0) / diffs.length
         rhythmStability = Math.max(0, 1 - variance / 80000)
+      }
+      if (energy > 0.34 && (armEnergy > 0.018 || legEnergy > 0.018 || torsoEnergy > 0.014)) {
+        beatPulse = true
       }
 
       const dominantMovement =
@@ -127,6 +142,10 @@ export function usePoseAnalyzer(enabled: boolean) {
         movementAmplitude: amplitude,
         rhythmStability,
         dominantMovement,
+        armEnergy: Math.min(1, armEnergy / 0.075),
+        torsoEnergy: Math.min(1, torsoEnergy / 0.06),
+        legEnergy: Math.min(1, legEnergy / 0.075),
+        beatPulse,
         bpm: Math.round(72 + energy * 68),
         activeLayers: energy < 0.12 ? ['Ambient'] : energy < 0.3 ? ['Ambient', 'Groove'] : ['Ambient', 'Groove', 'Lead'],
         movementChaos: Math.min(1, chaos),
@@ -145,7 +164,7 @@ export function usePoseAnalyzer(enabled: boolean) {
       modelComplexity: 1,
       selfieMode: true,
       smoothLandmarks: true,
-      enableSegmentation: false,
+      enableSegmentation: true,
       minDetectionConfidence: 0.55,
       minTrackingConfidence: 0.55,
     })
@@ -163,10 +182,51 @@ export function usePoseAnalyzer(enabled: boolean) {
           }
         }
       })
+      if (maskCtx && results.segmentationMask) {
+        maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height)
+        maskCtx.drawImage(results.segmentationMask, 0, 0, maskCanvas.width, maskCanvas.height)
+        const data = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data
+        const width = maskCanvas.width
+        const height = maskCanvas.height
+        const threshold = 170
+        const maxPoints = 3600
+        const edgePoints: { x: number; y: number }[] = []
+        let seen = 0
+
+        for (let y = 1; y < height - 1; y += 3) {
+          for (let x = 1; x < width - 1; x += 3) {
+            const idx = (y * width + x) * 4 + 3
+            const a = data[idx]
+            if (a <= threshold) continue
+            const left = data[idx - 4]
+            const right = data[idx + 4]
+            const up = data[idx - width * 4]
+            const down = data[idx + width * 4]
+            if (left > threshold && right > threshold && up > threshold && down > threshold) continue
+
+            const p = { x: (x + 0.5) / width, y: (y + 0.5) / height }
+            if (edgePoints.length < maxPoints) {
+              edgePoints.push(p)
+            } else {
+              seen += 1
+              const keepChance = maxPoints / (maxPoints + seen)
+              if (Math.random() < keepChance) {
+                edgePoints[Math.floor(Math.random() * edgePoints.length)] = p
+              }
+            }
+          }
+        }
+
+        setSilhouette(edgePoints)
+      } else {
+        setSilhouette([])
+      }
+
       if (Object.keys(next).length >= 6) buildMetrics(next)
       else {
         setMetrics(DEFAULT_METRICS)
         setLandmarks({})
+        setSilhouette([])
       }
     })
     poseRef.current = pose
@@ -207,9 +267,10 @@ export function usePoseAnalyzer(enabled: boolean) {
     () => ({
       videoRef,
       landmarks,
+      silhouette,
       metrics,
       permissionError,
     }),
-    [landmarks, metrics, permissionError],
+    [landmarks, metrics, permissionError, silhouette],
   )
 }

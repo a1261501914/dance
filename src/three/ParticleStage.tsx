@@ -4,33 +4,124 @@ import type { PoseLandmarkPoint } from '@/types/session'
 
 interface ParticleStageProps {
   landmarks?: Partial<Record<string, PoseLandmarkPoint>>
+  silhouette?: { x: number; y: number }[]
   idle?: boolean
-  mode?: 'cloud' | 'outline'
+  mode?: 'cloud' | 'outline' | 'silhouette'
   className?: string
 }
 
 const POINT_COUNT = 7200
 
 function createIdlePose(time: number) {
-  const sway = Math.sin(time * 0.8) * 0.03
-  const lift = Math.sin(time * 1.2) * 0.015
-  return {
-    leftShoulder: { x: 0.42 - sway, y: 0.28 + lift, z: 0, visibility: 1 },
-    rightShoulder: { x: 0.58 + sway, y: 0.28 - lift, z: 0, visibility: 1 },
-    leftElbow: { x: 0.35 - sway, y: 0.42, z: 0, visibility: 1 },
-    rightElbow: { x: 0.65 + sway, y: 0.4, z: 0, visibility: 1 },
-    leftWrist: { x: 0.32 - sway, y: 0.56, z: 0, visibility: 1 },
-    rightWrist: { x: 0.68 + sway, y: 0.5, z: 0, visibility: 1 },
-    leftHip: { x: 0.45, y: 0.5, z: 0, visibility: 1 },
-    rightHip: { x: 0.55, y: 0.5, z: 0, visibility: 1 },
-    leftKnee: { x: 0.46 - sway * 0.4, y: 0.7, z: 0, visibility: 1 },
-    rightKnee: { x: 0.54 + sway * 0.4, y: 0.7, z: 0, visibility: 1 },
-    leftAnkle: { x: 0.46 - sway * 0.6, y: 0.9, z: 0, visibility: 1 },
-    rightAnkle: { x: 0.54 + sway * 0.6, y: 0.9, z: 0, visibility: 1 },
-  }
+  const poses = [
+    {
+      leftShoulder: { x: 0.41, y: 0.28, z: 0, visibility: 1 },
+      rightShoulder: { x: 0.58, y: 0.27, z: 0, visibility: 1 },
+      leftElbow: { x: 0.34, y: 0.41, z: 0, visibility: 1 },
+      rightElbow: { x: 0.67, y: 0.37, z: 0, visibility: 1 },
+      leftWrist: { x: 0.33, y: 0.55, z: 0, visibility: 1 },
+      rightWrist: { x: 0.69, y: 0.48, z: 0, visibility: 1 },
+      leftHip: { x: 0.46, y: 0.5, z: 0, visibility: 1 },
+      rightHip: { x: 0.56, y: 0.49, z: 0, visibility: 1 },
+      leftKnee: { x: 0.45, y: 0.7, z: 0, visibility: 1 },
+      rightKnee: { x: 0.56, y: 0.68, z: 0, visibility: 1 },
+      leftAnkle: { x: 0.45, y: 0.91, z: 0, visibility: 1 },
+      rightAnkle: { x: 0.57, y: 0.88, z: 0, visibility: 1 },
+    },
+    {
+      leftShoulder: { x: 0.39, y: 0.26, z: 0, visibility: 1 },
+      rightShoulder: { x: 0.61, y: 0.29, z: 0, visibility: 1 },
+      leftElbow: { x: 0.31, y: 0.35, z: 0, visibility: 1 },
+      rightElbow: { x: 0.64, y: 0.43, z: 0, visibility: 1 },
+      leftWrist: { x: 0.3, y: 0.25, z: 0, visibility: 1 },
+      rightWrist: { x: 0.66, y: 0.56, z: 0, visibility: 1 },
+      leftHip: { x: 0.45, y: 0.49, z: 0, visibility: 1 },
+      rightHip: { x: 0.56, y: 0.52, z: 0, visibility: 1 },
+      leftKnee: { x: 0.44, y: 0.68, z: 0, visibility: 1 },
+      rightKnee: { x: 0.58, y: 0.72, z: 0, visibility: 1 },
+      leftAnkle: { x: 0.43, y: 0.89, z: 0, visibility: 1 },
+      rightAnkle: { x: 0.58, y: 0.94, z: 0, visibility: 1 },
+    },
+    {
+      leftShoulder: { x: 0.43, y: 0.3, z: 0, visibility: 1 },
+      rightShoulder: { x: 0.57, y: 0.25, z: 0, visibility: 1 },
+      leftElbow: { x: 0.36, y: 0.44, z: 0, visibility: 1 },
+      rightElbow: { x: 0.6, y: 0.34, z: 0, visibility: 1 },
+      leftWrist: { x: 0.34, y: 0.59, z: 0, visibility: 1 },
+      rightWrist: { x: 0.63, y: 0.22, z: 0, visibility: 1 },
+      leftHip: { x: 0.45, y: 0.53, z: 0, visibility: 1 },
+      rightHip: { x: 0.54, y: 0.48, z: 0, visibility: 1 },
+      leftKnee: { x: 0.43, y: 0.74, z: 0, visibility: 1 },
+      rightKnee: { x: 0.55, y: 0.68, z: 0, visibility: 1 },
+      leftAnkle: { x: 0.41, y: 0.94, z: 0, visibility: 1 },
+      rightAnkle: { x: 0.55, y: 0.88, z: 0, visibility: 1 },
+    },
+    {
+      leftShoulder: { x: 0.42, y: 0.27, z: 0, visibility: 1 },
+      rightShoulder: { x: 0.6, y: 0.29, z: 0, visibility: 1 },
+      leftElbow: { x: 0.35, y: 0.4, z: 0, visibility: 1 },
+      rightElbow: { x: 0.68, y: 0.41, z: 0, visibility: 1 },
+      leftWrist: { x: 0.37, y: 0.18, z: 0, visibility: 1 },
+      rightWrist: { x: 0.71, y: 0.54, z: 0, visibility: 1 },
+      leftHip: { x: 0.46, y: 0.51, z: 0, visibility: 1 },
+      rightHip: { x: 0.56, y: 0.51, z: 0, visibility: 1 },
+      leftKnee: { x: 0.47, y: 0.7, z: 0, visibility: 1 },
+      rightKnee: { x: 0.57, y: 0.73, z: 0, visibility: 1 },
+      leftAnkle: { x: 0.48, y: 0.9, z: 0, visibility: 1 },
+      rightAnkle: { x: 0.59, y: 0.95, z: 0, visibility: 1 },
+    },
+  ] as const
+
+  const keys = Object.keys(poses[0]) as (keyof typeof poses[0])[]
+  const travel = (time * 0.12) % poses.length
+  const index = Math.floor(travel)
+  const nextIndex = (index + 1) % poses.length
+  const blend = (1 - Math.cos((travel - index) * Math.PI)) * 0.5
+  const breath = Math.sin(time * 0.9) * 0.008
+  const drift = Math.sin(time * 0.35) * 0.015
+  const pose: Record<string, PoseLandmarkPoint> = {}
+
+  keys.forEach((key) => {
+    const current = poses[index][key]
+    const next = poses[nextIndex][key]
+    pose[key] = {
+      x: THREE.MathUtils.lerp(current.x, next.x, blend) + drift * (key.includes('Wrist') ? 1.2 : 0.35),
+      y: THREE.MathUtils.lerp(current.y, next.y, blend) + breath * (key.includes('Shoulder') || key.includes('Hip') ? 1 : 0.4),
+      z: 0,
+      visibility: 1,
+    }
+  })
+
+  return pose as Partial<Record<string, PoseLandmarkPoint>>
 }
 
-function sampleBody(landmarks: Partial<Record<string, PoseLandmarkPoint>>, mode: 'cloud' | 'outline') {
+function sampleSilhouette(points: { x: number; y: number }[]) {
+  if (!points.length) return []
+  const samples: { x: number; y: number; z: number; edge: number }[] = []
+
+  for (let index = 0; index < points.length; index += 1) {
+    const p = points[index]
+    const z = (Math.random() - 0.5) * 0.06
+    samples.push({
+      x: p.x + (Math.random() - 0.5) * 0.0009,
+      y: p.y + (Math.random() - 0.5) * 0.0009,
+      z,
+      edge: 0.22,
+    })
+  }
+
+  samples.push(...samples.slice(0, 120))
+  return samples
+}
+
+function sampleBody(
+  landmarks: Partial<Record<string, PoseLandmarkPoint>>,
+  mode: 'cloud' | 'outline' | 'silhouette',
+  silhouette: { x: number; y: number }[] | undefined,
+) {
+  if (mode === 'silhouette' && silhouette?.length) {
+    return sampleSilhouette(silhouette)
+  }
   const ls = landmarks.leftShoulder
   const rs = landmarks.rightShoulder
   const le = landmarks.leftElbow
@@ -180,10 +271,12 @@ function sampleBody(landmarks: Partial<Record<string, PoseLandmarkPoint>>, mode:
   return samples
 }
 
-export function ParticleStage({ landmarks, idle = false, mode = 'cloud', className }: ParticleStageProps) {
+export function ParticleStage({ landmarks, silhouette, idle = false, mode = 'cloud', className }: ParticleStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const latestLandmarks = useRef(landmarks)
   latestLandmarks.current = landmarks
+  const latestSilhouette = useRef(silhouette)
+  latestSilhouette.current = silhouette
 
   const idlePose = useMemo(() => createIdlePose(0), [])
 
@@ -217,19 +310,22 @@ export function ParticleStage({ landmarks, idle = false, mode = 'cloud', classNa
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uTime: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uSizeMul: { value: 1 }, uAlphaMul: { value: 1 }, uPulseMix: { value: 1 } },
       vertexShader: `
         attribute float seed;
         attribute float edgeMix;
         uniform float uTime;
+        uniform float uSizeMul;
+        uniform float uPulseMix;
         varying float vEdge;
         varying float vAlpha;
         void main() {
           vec3 pos = position;
-          float pulse = sin(uTime * 1.8 + seed * 16.0) * 0.5 + 0.5;
+          float pulseRaw = sin(uTime * 1.8 + seed * 16.0) * 0.5 + 0.5;
+          float pulse = mix(0.5, pulseRaw, uPulseMix);
           vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
           gl_Position = projectionMatrix * mvPosition;
-          gl_PointSize = (1.8 + pulse * 1.4 + edgeMix * 0.5) * (300.0 / -mvPosition.z);
+          gl_PointSize = (1.8 + pulse * 1.4 + edgeMix * 0.5) * (300.0 / -mvPosition.z) * uSizeMul;
           vEdge = edgeMix;
           vAlpha = 0.12 + (1.0 - edgeMix) * 0.1 + pulse * 0.05;
         }
@@ -237,6 +333,7 @@ export function ParticleStage({ landmarks, idle = false, mode = 'cloud', classNa
       fragmentShader: `
         varying float vEdge;
         varying float vAlpha;
+        uniform float uAlphaMul;
         void main() {
           vec2 uv = gl_PointCoord - vec2(0.5);
           float d = length(uv);
@@ -244,7 +341,7 @@ export function ParticleStage({ landmarks, idle = false, mode = 'cloud', classNa
           float body = smoothstep(0.5, 0.06, d);
           float core = smoothstep(0.18, 0.0, d);
           vec3 color = mix(vec3(0.74, 0.88, 1.0), vec3(1.0), core + (1.0 - vEdge) * 0.15);
-          gl_FragColor = vec4(color, body * vAlpha);
+          gl_FragColor = vec4(color, body * vAlpha * uAlphaMul);
         }
       `,
     })
@@ -257,19 +354,23 @@ export function ParticleStage({ landmarks, idle = false, mode = 'cloud', classNa
       frame += 1
       const time = frame / 60
       material.uniforms.uTime.value = time
+      material.uniforms.uSizeMul.value = mode === 'silhouette' ? 0.52 : mode === 'outline' ? 0.8 : 1
+      material.uniforms.uAlphaMul.value = mode === 'silhouette' ? 0.92 : 1
+      material.uniforms.uPulseMix.value = mode === 'silhouette' ? 0.12 : 1
       const pose = idle || !latestLandmarks.current || !Object.keys(latestLandmarks.current).length ? createIdlePose(time) : { ...idlePose, ...latestLandmarks.current }
-      const body = sampleBody(pose, mode)
+      const body = sampleBody(pose, mode, latestSilhouette.current)
       const buffer = geometry.getAttribute('position') as THREE.BufferAttribute
       const edgeBuffer = geometry.getAttribute('edgeMix') as THREE.BufferAttribute
-      const driftThreshold = mode === 'outline' ? 0.86 : 0.55
+      const driftThreshold = mode === 'outline' ? 0.86 : mode === 'silhouette' ? 0.9 : 0.55
+      const noiseScale = mode === 'silhouette' ? 0.00075 : 0.002
       for (let index = 0; index < POINT_COUNT; index += 1) {
         const target = body[index % body.length] ?? { x: 0.5, y: 0.5, z: 0, edge: 1 }
         const base = index * 3
         const tx = (target.x - 0.5) * 9
         const ty = (0.5 - target.y) * 12
         const tz = target.z * 4 + (seeds[index] - 0.5) * (target.edge > 0.5 ? 0.8 : 1.6)
-        positions[base] += (tx - positions[base]) * 0.1 + Math.sin(time + seeds[index] * 10) * 0.002
-        positions[base + 1] += (ty - positions[base + 1]) * 0.1 + Math.cos(time * 0.9 + seeds[index] * 14) * 0.002
+        positions[base] += (tx - positions[base]) * 0.1 + Math.sin(time + seeds[index] * 10) * noiseScale
+        positions[base + 1] += (ty - positions[base + 1]) * 0.1 + Math.cos(time * 0.9 + seeds[index] * 14) * noiseScale
         positions[base + 2] += (tz - positions[base + 2]) * 0.08
         if (target.edge > driftThreshold && !idle) {
           positions[base] += (seeds[index] - 0.5) * 0.02

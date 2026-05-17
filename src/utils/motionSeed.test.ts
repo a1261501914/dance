@@ -9,6 +9,7 @@ describe('generateMotionSeed', () => {
       amplitudeTrail: [0.12, 0.4, 0.62],
       rhythmTrail: [0.5, 0.56, 0.58],
       bodyRatio: 1.08,
+      dominantMovement: 'arms',
     }
     expect(generateMotionSeed(input)).toBe(generateMotionSeed(input))
   })
@@ -20,6 +21,7 @@ describe('generateMotionSeed', () => {
       amplitudeTrail: [0.2],
       rhythmTrail: [0.2],
       bodyRatio: 1,
+      dominantMovement: 'balanced',
     })
     const second = generateMotionSeed({
       genre: 'jazz',
@@ -27,6 +29,7 @@ describe('generateMotionSeed', () => {
       amplitudeTrail: [0.2],
       rhythmTrail: [0.2],
       bodyRatio: 1,
+      dominantMovement: 'balanced',
     })
     expect(first).not.toBe(second)
   })
